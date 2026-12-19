@@ -4,13 +4,6 @@
   Serial protocol: 115200 baud, 8N1, ASCII lines ending in '\n'
     S,<base>,<shoulder>,<elbow>,<wrist>,<gripper>   target angles (degrees)
     H                                               go to HOME pose
-
-  Wiring (USB-TTL on the hardware UART):
-    TTL TX  -> Uno RX (D0)
-    TTL RX  -> Uno TX (D1)
-    TTL GND -> Uno GND
-    Do NOT connect the TTL 5V pin if the Uno is powered another way.
-    Unplug the D0 wire while uploading through the Uno's own USB port.
   Servos:
     Signal on D3, D5, D6, D9, D10.
     Power from an external 5-6 V supply (NOT the Uno 5V pin),
@@ -24,11 +17,11 @@ const uint8_t SERVO_PINS[NUM_SERVOS] = {3, 5, 6, 9, 10};
 
 // Order: base, shoulder, elbow, wrist, gripper
 // Safety limits (deg) - tighten these to match your mechanics
-const int ANGLE_MIN[NUM_SERVOS] = {  0,   0,   0,   0,  20};
-const int ANGLE_MAX[NUM_SERVOS] = {180, 180, 180, 180, 120};
-const int HOME_POSE[NUM_SERVOS] = { 90,  90,  90,  90,  60};
+const int ANGLE_MIN[NUM_SERVOS] = {  0,   0,   0,   0,  0};
+const int ANGLE_MAX[NUM_SERVOS] = {180, 180, 180, 180, 180};
+const int HOME_POSE[NUM_SERVOS] = { 180,  0,  0,  0,  0};
 
-const float MAX_SPEED_DEG_PER_S = 120.0;   // slew-rate limit (all servos)
+const float MAX_SPEED_DEG_PER_S = 70.0;    // slew-rate limit (all servos)
 const unsigned long UPDATE_MS   = 10;      // servo update period
 
 Servo servos[NUM_SERVOS];

@@ -2,22 +2,21 @@
 """
 Vision controller for a 5-servo robotic arm (MediaPipe + OpenCV + pyserial).
 
-MODE 1 (default, or index finger up)  -> hand gestures select preset poses (hold 2.5 s)
+MODE 1 (default)  -> hand gestures select preset poses (hold 2.5 s)
     fist                  HOME
-    open hand (5 fingers) POS1
-    thumb only            POS2
-    index+middle+ring     POS3
-    4 fingers (no thumb)  POS4
-    pinky only            POS5
-    index only            stay in / return to mode 1 (arm holds its pose)
+    index only            POS1
+    index + middle        POS2
+    middle + ring + pinky POS3
+    4 fingers             POS4
+    pinky only            toggle Mode 1 / Mode 2 (hold 6 s, if ENABLE_MODE2)
 
-MODE 2 (index + middle up, hold 6 s)  -> arm copies YOUR left arm
+MODE 2 (toggle with pinky only, hold 6 s)  -> arm copies YOUR left arm
     base      <- arm yaw (left/right swing)
     shoulder  <- upper-arm lift
     elbow     <- elbow bend
     wrist     <- hand pitch relative to forearm
     gripper   <- hand open / closed
-    Hold "index only" for 6 s to go back to mode 1.
+    Hold "pinky only" for 6 s to toggle back to mode 1.
 
 Keys: q quit | c calibrate base (arm pointing straight at the camera)
       a swap tracked arm | h home | 1 / 2 force mode
@@ -44,26 +43,25 @@ from serial.tools import list_ports
 BAUD = 115200
 FRAME_W, FRAME_H = 640, 480
 ARM = "left"             # which of YOUR arms is tracked in mode 2
-ENABLE_MODE2 = False     # keep mode 2 code intact, but disable mode 2 completely
+ENABLE_MODE2 = True      # keep mode 2 code intact, toggle to enable/disable
 SEND_HZ = 30
 SMOOTH = 0.35            # mode-2 smoothing (0..1, higher = faster/noisier)
 
 GESTURE_HOLD_S = 2.5     # hold a preset gesture this long to trigger it
 MODE_HOLD_S = 6.0        # hold a mode gesture this long to switch mode
-POSE_SETTLE_S = 2.0      # wait for current pose to complete before switching
+POSE_SETTLE_S = 2.5      # wait for current pose to complete before switching
 
 # Mode-1 presets: [base, shoulder, elbow, wrist, gripper]  (degrees)
 # Tuned for robotics-project2(23).SLDASM (link1=120mm, link2=80mm) & gripper [20..120]
 PRESETS = {
-    "HOME": [90,   90,  90,  90,  60],   # CAD neutral upright L-pose
-    "POS1": [90,  105,  75,  90, 115],   # ready / reach forward, gripper open
-    "POS2": [45,  115,  65, 105,  30],   # pick left, gripper closed
-    "POS3": [90,   75, 105,  80,  30],   # lift / carry center, gripper closed
-    "POS4": [135, 115,  65, 105, 110],   # place right, gripper open
-    "POS5": [90,   65, 130,  90,  25],   # compact tucked rest, gripper closed
+    "HOME": [180,   0,  0,  0,  0],   # fist
+    "POS1": [180,  25,  25,  25, 25],   # index only (Draw Y)
+    "POS2": [180,  75,  65, 0,  35],   # index + middle (Draw K)
+    "POS3": [180,   75, 105,  0,  90],   # middle + ring + pinky (Draw A)
+    "POS4": [180, 90,  90, 0, 110],   # 4 fingers (Draw d)
 }
 
-# Mode-2 mapping: servo = offset + sign * gain * raw, clipped to [lo, hi]   -> TUNE
+# Mode-2 mapping: servo = offset + sign * gain * rawq, clipped to [lo, hi]   -> TUNE
 #   base     raw = yaw in deg, 0 = arm pointing at camera (after 'c' calibration)
 #   shoulder raw = upper-arm lift: 0 hanging, 90 horizontal, 180 overhead
 #   elbow    raw = elbow interior angle: ~180 straight, smaller when bent
@@ -143,17 +141,17 @@ def finger_states(P):
 def classify(f):
     t, i, m, r, p = f
     if not (i or m or r or p):
-        return "POS2" if t else "HOME"
+        return "HOME"
     if i and not (m or r or p):
-        return "MODE1"
+        return "POS1"
     if i and m and not (r or p):
-        return "MODE2"
-    if i and m and r and not p:
+        return "POS2"
+    if m and r and p and not i:
         return "POS3"
     if i and m and r and p:
-        return "POS1" if t else "POS4"
+        return "POS4"
     if p and not (i or m or r):
-        return "POS5"
+        return "MODE_TOGGLE"
     return None
 
 
@@ -248,11 +246,11 @@ class Controller:
         self.hold_frac = 0.0
         if g is None:
             return
-        if ENABLE_MODE2 and ((self.mode == 1 and g == "MODE2") or (self.mode == 2 and g == "MODE1")):
+        if ENABLE_MODE2 and g == "MODE_TOGGLE":
             self.hold_frac = min(held / MODE_HOLD_S, 1.0)
             if held >= MODE_HOLD_S and not self.fired:
                 self.fired = True
-                self.set_mode(2 if g == "MODE2" else 1)
+                self.set_mode(2 if self.mode == 1 else 1)
         elif self.mode == 1 and g in PRESETS:
             if now < self.pose_busy_until:
                 self.cand_t = now
@@ -429,7 +427,7 @@ def main():
             stable = top_g if (top_g is not None and top_n >= 4) else None
 
             ctl.update_gesture(stable, time.time())
-            if ENABLE_MODE2 and ctl.mode == 2 and raw_g != "MODE1":      # freeze while "exit mode 2" is shown
+            if ENABLE_MODE2 and ctl.mode == 2 and raw_g != "MODE_TOGGLE":      # freeze while toggling mode
                 ctl.follow(pose_res, hl, P)
 
             disp = cv2.flip(frame, 1)                   # mirror for display only

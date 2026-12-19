@@ -5,7 +5,7 @@ Hand-gesture vision controller for a 5-DOF robotic arm using **MediaPipe** (`Han
 ## Project Structure
 
 - `vision_arm_controller.py` — Webcam CV pipeline, gesture classifier, smoothing/gating logic, HUD, and serial sender.
-- `arm_controller.ino` — Arduino Uno firmware receiving `S,...` / `H` serial commands and driving 5 servos with slew-rate limiting (`120 deg/s`).
+- `arm_controller.ino` — Arduino Uno firmware receiving `S,...` / `H` serial commands and driving 5 servos with slew-rate limiting (`70 deg/s`).
 - `models/` — MediaPipe `.task` models (`hand_landmarker.task`, `pose_landmarker_lite.task`).
 
 ## Hardware & Wiring (Arduino Uno)
@@ -33,16 +33,16 @@ Safety limits enforced in `arm_controller.ino`:
 
 Mode 1 is active by default (Mode 2 arm-mimic code is kept in `vision_arm_controller.py` and disabled via `ENABLE_MODE2 = False`).
 
-Hold a gesture steady for **2.5 s** to trigger its pose. A **2.0 s** settle gate prevents switching to a new pose until the current move completes.
+Hold a gesture steady for **2.5 s** to trigger its pose. A **2.5 s** settle gate prevents switching to a new pose until the current move completes.
 
-| Gesture | Pose | `[base, shoulder, elbow, wrist, gripper]` | Description |
-| --- | --- | --- | --- |
-| Fist (no fingers) | `HOME` | `[90, 90, 90, 90, 60]` | CAD neutral upright L-pose |
-| Open hand (5 fingers) | `POS1` | `[90, 105, 75, 90, 115]` | Ready / reach forward, gripper open |
-| Thumb only | `POS2` | `[45, 115, 65, 105, 30]` | Pick left, gripper closed |
-| Index + middle + ring (3 fingers) | `POS3` | `[90, 75, 105, 80, 30]` | Lift / carry center, gripper closed |
-| 4 fingers (no thumb) | `POS4` | `[135, 115, 65, 105, 110]` | Place right, gripper open |
-| Pinky only | `POS5` | `[90, 65, 130, 90, 25]` | Compact tucked rest, gripper closed |
+| Gesture | Action / Pose | `[base, shoulder, elbow, wrist, gripper]` |
+| --- | --- | --- |
+| Fist (no fingers) | `HOME` | `[180, 0, 0, 0, 0]` |
+| Index only | `POS1` | `[180, 25, 25, 25, 25]` |
+| Index + middle | `POS2` | `[180, 75, 65, 0, 35]` |
+| Middle + ring + pinky | `POS3` | `[180, 75, 105, 0, 90]` |
+| 4 fingers | `POS4` | `[180, 90, 90, 0, 110]` |
+| Pinky only | `MODE_TOGGLE` | Toggles Mode 1 / Mode 2 (hold `6.0 s`, requires `ENABLE_MODE2 = True`) |
 
 ### Keyboard Controls (OpenCV Window)
 
